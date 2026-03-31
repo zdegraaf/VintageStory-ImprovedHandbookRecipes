@@ -46,14 +46,20 @@ public static class Handbook_Patch {
         bool lookElement = isGrid, lookPointInside = true;
         string secondName = isGrid ? "secondCounter" : "curItemIndex";
         current = null;
+        
+        int foundGetElement = 0;
+        int foundPointInside = 0;
+        int totalInstructions = 0;
 
         foreach (var instruction in original) {
             yield return instruction;
+            totalInstructions++;
 
             if (lookElement && instruction.Calls(getElement)) {
                 yield return CodeInstruction.StoreField(typeof(Handbook_Patch), nameof(current));
                 yield return CodeInstruction.LoadField(typeof(Handbook_Patch), nameof(current));
                 lookElement = false;
+                foundGetElement++;
             }
             if (lookPointInside && instruction.Calls(pointInside)) {
                 yield return new(OpCodes.Dup);
@@ -64,12 +70,17 @@ public static class Handbook_Patch {
                 yield return new(OpCodes.Ldarg_0);
                 yield return CodeInstruction.Call(typeof(Handbook_Patch), nameof(UpdateIndex));
                 lookPointInside = false;
+                foundPointInside++;
             }
             if (isGrid && instruction.opcode == OpCodes.Ret) {
                 yield return new(OpCodes.Ldnull);
                 yield return CodeInstruction.StoreField(typeof(Handbook_Patch), nameof(current));
-                lookElement = false;
             }
+        }
+        
+        // Log transpilation results for debugging
+        if (foundGetElement == 0 || foundPointInside == 0) {
+            System.Diagnostics.Debug.WriteLine($"[ImprovedHandbookRecipes] WARNING: Transpiler for {type.Name} - Found GetElement:{foundGetElement}, PointInside:{foundPointInside}, Total instructions:{totalInstructions}");
         }
     }
 
